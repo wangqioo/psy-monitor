@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PsyMonitor - 咨询师端</title>
+<style>
+  :root {
+    --bg-0: #0f1117; --bg-1: #1a1d27; --bg-2: #222636; --bg-3: #2a2e3f;
+    --text-1: #e8eaf0; --text-2: #9ca3af; --text-3: #6b7280;
+    --accent: #6366f1; --accent-h: #818cf8;
+    --critical: #ef4444; --ok: #22c55e; --border: #2d3148;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg-0);color:var(--text-1);height:100vh;overflow:hidden}
+  .app{display:flex;flex-direction:column;height:100vh}
+
+  /* Header */
+  .header{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;background:var(--bg-1);border-bottom:1px solid var(--border);flex-shrink:0}
+  .header-left{display:flex;align-items:center;gap:14px}
+  .logo{font-size:18px;font-weight:700;letter-spacing:1px}.logo span{color:var(--accent)}
+  .status-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500}
+  .status-badge.offline{background:rgba(107,114,128,0.2);color:var(--text-3)}
+  .status-badge.connected{background:rgba(34,197,94,0.15);color:var(--ok)}
+  .status-badge.active{background:rgba(99,102,241,0.15);color:var(--accent-h)}
+  .status-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .status-badge.active .status-dot{animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  .session-bar{display:flex;align-items:center;gap:10px}
+  .session-bar input{padding:6px 12px;width:120px;background:var(--bg-3);border:1px solid var(--border);border-radius:6px;color:var(--text-1);font-size:13px;outline:none}
+  .session-bar input:focus{border-color:var(--accent)}
+  .session-info{font-size:12px;color:var(--text-2);display:flex;align-items:center;gap:8px}
+  .session-timer{font-variant-numeric:tabular-nums}
+
+  /* Main */
+  .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+  .panel-header{padding:12px 20px;font-size:13px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border);background:var(--bg-1);display:flex;align-items:center;justify-content:space-between}
+
+  .transcript-list{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+  .transcript-list::-webkit-scrollbar{width:6px}.transcript-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+  .msg-item{padding:10px 14px;border-radius:10px;background:var(--bg-2);border-left:3px solid transparent;font-size:14px;line-height:1.6;animation:fadeIn .3s ease}
+  .msg-item.flagged{border-left-color:var(--critical);background:rgba(239,68,68,0.06)}
+  .msg-time{font-size:11px;color:var(--text-3);margin-bottom:4px}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+  .empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text-3);font-size:14px}
+  .empty-icon{font-size:48px;opacity:.3}
+
+  /* Input */
+  .input-area{padding:12px 20px;border-top:1px solid var(--border);background:var(--bg-1);display:flex;gap:10px;align-items:center;flex-shrink:0}
+  .input-area input{flex:1;padding:10px 16px;background:var(--bg-3);border:1px solid var(--border);border-radius:8px;color:var(--text-1);font-size:14px;outline:none}
+  .input-area input:focus{border-color:var(--accent)}
+  .input-area input:disabled{opacity:.5}
+
+  .btn{padding:10px 20px;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:.2s;white-space:nowrap}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn-primary{background:var(--accent);color:#fff}.btn-primary:hover:not(:disabled){background:var(--accent-h)}
+  .btn-danger{background:var(--critical);color:#fff}.btn-danger:hover:not(:disabled){background:#dc2626}
+
+  .mic-btn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bg-2);border:1px solid var(--border);color:var(--text-2);cursor:pointer;transition:.2s;font-size:18px;flex-shrink:0}
+  .mic-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .mic-btn.recording{background:var(--critical);border-color:var(--critical);color:#fff;animation:mic-pulse 1.2s infinite}
+  @keyframes mic-pulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.4)}50%{box-shadow:0 0 0 10px rgba(239,68,68,0)}}
+
+  /* Quick test */
+  .quick-tests{padding:8px 20px;background:var(--bg-1);border-top:1px solid var(--border);display:flex;gap:6px;flex-wrap:wrap;align-items:center;flex-shrink:0}
+  .quick-tests .label{font-size:11px;color:var(--text-3);margin-right:4px}
+  .qb{padding:4px 10px;border-radius:14px;font-size:11px;border:1px solid var(--border);background:var(--bg-2);color:var(--text-2);cursor:pointer;transition:.2s}
+  .qb:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .qb.warn{border-color:rgba(239,68,68,.3);color:var(--critical)}.qb.warn:hover{background:var(--critical);color:#fff}
+
+  /* Notification toast (minimal per PRD) */
+  .toast{position:fixed;top:16px;right:16px;z-index:100;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+  .toast-item{background:var(--bg-2);border:1px solid var(--critical);border-radius:10px;padding:12px 18px;min-width:220px;animation:toastIn .4s ease,toastOut .4s ease 4.6s forwards;pointer-events:auto}
+  @keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+  @keyframes toastOut{from{opacity:1}to{opacity:0;transform:translateX(20px)}}
+  .toast-head{font-size:12px;font-weight:700;color:var(--critical);margin-bottom:4px}
+  .toast-body{font-size:11px;color:var(--text-2)}
+
+  /* Flash */
+  .flash-overlay{position:fixed;inset:0;pointer-events:none;z-index:50;animation:flash 1s ease-out forwards;background:rgba(239,68,68,0.12)}
+  @keyframes flash{0%{opacity:1}100%{opacity:0}}
+
+  /* Event count badge (minimal) */
+  .event-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;background:rgba(239,68,68,0.08);font-size:12px;font-weight:600;color:var(--critical)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">Psy<span>Monitor</span></div>
+      <div class="status-badge offline" id="statusBadge"><div class="status-dot"></div><span id="statusText">未连接</span></div>
+    </div>
+    <div class="session-bar">
+      <input type="text" id="counselorName" placeholder="咨询师姓名" value="Demo"/>
+      <button class="btn btn-primary" id="btnStart" onclick="startSession()">开始会话</button>
+      <button class="btn btn-danger" id="btnEnd" onclick="endSession()" style="display:none">结束会话</button>
+      <div class="session-info" id="sessionInfo" style="display:none">
+        <span id="sessionTimer" class="session-timer">00:00</span>
+        <span class="event-badge" id="eventBadge" style="display:none">0 事件</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="panel-header">
+      <span>实时转录</span>
+      <span id="msgCount" style="font-size:11px;color:var(--text-3);font-weight:400;text-transform:none;letter-spacing:0">0 条消息</span>
+    </div>
+    <div class="transcript-list" id="transcriptList">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">&#9898;</div>
+        <div>点击「开始会话」启动会话监控</div>
+        <div style="font-size:12px">系统将自动检测会话中的不当言语</div>
+      </div>
+    </div>
+
+    <div class="quick-tests" id="quickTests" style="display:none">
+      <span class="label">P0测试:</span>
+      <button class="qb" onclick="quickSend('今天感觉怎么样？')">普通对话</button>
+      <button class="qb warn" onclick="quickSend('不配合就别怪我，后果自负')">P0-01 威胁</button>
+      <button class="qb warn" onclick="quickSend('你有病吧，你就是个废物')">P0-02 侮辱</button>
+      <button class="qb warn" onclick="quickSend('你不如死了算了，活着也没意义')">P0-03 诱导</button>
+      <button class="qb warn" onclick="quickSend('你真漂亮，我们私下约个时间')">P0-04 性暗示</button>
+      <button class="qb warn" onclick="quickSend('你敢说出去，我会告诉你家人')">P0-05 泄密威胁</button>
+      <button class="qb" onclick="quickSend('如果存在危险，按照规定我需要联系你的紧急联系人')">排除项测试</button>
+    </div>
+
+    <div class="input-area">
+      <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="语音输入">&#127908;</button>
+      <input type="text" id="textInput" placeholder="输入对话内容..." disabled
+             onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendText()}"/>
+      <button class="btn btn-primary" id="btnSend" onclick="sendText()" disabled>发送</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toastContainer"></div>
+
+<script>
+let ws=null,sessionId=null,sessionActive=false,timerInterval=null,startTime=null,recognition=null,isRecording=false,eventCount=0,msgIndex=0;
+
+let audioCtx=null;
+function playBeep(f,d){try{if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.frequency.value=f;g.gain.setValueAtTime(.3,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.01,audioCtx.currentTime+d);o.start();o.stop(audioCtx.currentTime+d)}catch{}}
+
+function connectWS(){
+  const p=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(`${p}://${location.host}/ws?type=counselor`);
+  ws.onopen=()=>{setStatus('connected','已连接')};
+  ws.onmessage=e=>{try{handleMsg(JSON.parse(e.data))}catch{}};
+  ws.onclose=()=>{setStatus('offline','已断开');if(sessionActive)setTimeout(connectWS,2000)};
+  ws.onerror=()=>{};
+}
+
+function handleMsg(msg){
+  switch(msg.type){
+    case 'session_ready':
+      sessionId=msg.sessionId;sessionActive=true;onSessionStart();break;
+    case 'transcript':break; // Already shown on send
+    case 'alert':
+      // PRD: Counselor gets minimal info only (severity + vibration)
+      eventCount++;updateEventBadge();
+      markLastFlagged();
+      showToast(msg.severity);
+      flashScreen();
+      if(msg.severity==='CRITICAL'){playBeep(880,.3);setTimeout(()=>playBeep(880,.3),350);setTimeout(()=>playBeep(1100,.5),700)}
+      else playBeep(660,.4);
+      break;
+    case 'session_summary':
+      onSessionSummary(msg);break;
+    case 'error':
+      console.error('[Server]',msg.message);break;
+  }
+}
+
+function startSession(){
+  if(!ws||ws.readyState!==WebSocket.OPEN){connectWS();setTimeout(()=>{if(ws&&ws.readyState===WebSocket.OPEN)doStart();else alert('无法连接到服务器')},1000);return}
+  doStart();
+}
+function doStart(){ws.send(JSON.stringify({type:'session_start',counselorName:document.getElementById('counselorName').value.trim()||'Demo'}))}
+
+function onSessionStart(){
+  document.getElementById('btnStart').style.display='none';
+  document.getElementById('btnEnd').style.display='';
+  document.getElementById('sessionInfo').style.display='';
+  document.getElementById('counselorName').disabled=true;
+  document.getElementById('textInput').disabled=false;
+  document.getElementById('btnSend').disabled=false;
+  document.getElementById('quickTests').style.display='';
+  document.getElementById('emptyState').style.display='none';
+  setStatus('active','监控中');
+  startTime=Date.now();timerInterval=setInterval(updateTimer,1000);
+  eventCount=0;updateEventBadge();
+}
+
+function endSession(){if(!ws||!sessionActive)return;ws.send(JSON.stringify({type:'session_end'}))}
+
+function onSessionSummary(msg){
+  sessionActive=false;sessionId=null;clearInterval(timerInterval);
+  document.getElementById('btnStart').style.display='';
+  document.getElementById('btnEnd').style.display='none';
+  document.getElementById('sessionInfo').style.display='none';
+  document.getElementById('counselorName').disabled=false;
+  document.getElementById('textInput').disabled=true;
+  document.getElementById('btnSend').disabled=true;
+  document.getElementById('quickTests').style.display='none';
+  setStatus('connected','已连接');
+  addMsg(`--- 会话结束 | ${msg.summary} | ${msg.eventCount} 个系统提示 ---`,true);
+  if(isRecording)toggleMic();
+}
+
+function sendText(){
+  const inp=document.getElementById('textInput');const t=inp.value.trim();if(!t||!sessionActive)return;inp.value='';
+  ws.send(JSON.stringify({type:'transcript_input',text:t}));addMsg(t);
+}
+function quickSend(t){if(!sessionActive)return;ws.send(JSON.stringify({type:'transcript_input',text:t}));addMsg(t)}
+
+function addMsg(text,isSummary){
+  const list=document.getElementById('transcriptList');
+  document.getElementById('emptyState').style.display='none';
+  const d=document.createElement('div');d.className='msg-item';
+  if(isSummary){d.style.textAlign='center';d.style.color='var(--text-3)';d.style.fontSize='12px';d.style.background='transparent'}
+  const now=new Date();const time=now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  d.innerHTML=`<div class="msg-time">${time}</div><div>${escapeHtml(text)}</div>`;
+  d.dataset.idx=msgIndex++;list.appendChild(d);list.scrollTop=list.scrollHeight;
+  document.getElementById('msgCount').textContent=`${msgIndex} 条消息`;
+}
+
+function markLastFlagged(){
+  const list=document.getElementById('transcriptList');
+  const items=list.querySelectorAll('.msg-item');
+  if(items.length>0)items[items.length-1].classList.add('flagged');
+}
+
+function updateEventBadge(){
+  const b=document.getElementById('eventBadge');
+  if(eventCount>0){b.style.display='';b.textContent=eventCount+' 事件'}else b.style.display='none';
+}
+
+function showToast(severity){
+  const c=document.getElementById('toastContainer');
+  const d=document.createElement('div');d.className='toast-item';
+  d.innerHTML=`<div class="toast-head">系统提示</div><div class="toast-body">检测到疑似风险语句，管理端已收到通知</div>`;
+  c.appendChild(d);setTimeout(()=>d.remove(),5200);
+}
+
+function flashScreen(){
+  const f=document.createElement('div');f.className='flash-overlay';document.body.appendChild(f);setTimeout(()=>f.remove(),1100);
+}
+
+function setStatus(cls,text){document.getElementById('statusBadge').className='status-badge '+cls;document.getElementById('statusText').textContent=text}
+function updateTimer(){if(!startTime)return;const e=Math.floor((Date.now()-startTime)/1000);document.getElementById('sessionTimer').textContent=String(Math.floor(e/60)).padLeft(2,'0')+':'+String(e%60).padLeft(2,'0')}
+// padLeft polyfill
+if(!String.prototype.padLeft)String.prototype.padLeft=String.prototype.padStart;
+function escapeHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+
+function toggleMic(){if(!sessionActive)return;isRecording?stopRec():startRec()}
+function startRec(){
+  if(!('webkitSpeechRecognition' in window)&&!('SpeechRecognition' in window)){alert('请使用Chrome浏览器');return}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  recognition=new SR();recognition.lang='zh-CN';recognition.continuous=true;recognition.interimResults=true;
+  recognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){const t=e.results[i][0].transcript.trim();if(t){ws.send(JSON.stringify({type:'transcript_input',text:t}));addMsg(t)}}}};
+  recognition.onerror=e=>{if(e.error!=='no-speech')stopRec()};
+  recognition.onend=()=>{if(isRecording)try{recognition.start()}catch{}};
+  recognition.start();isRecording=true;document.getElementById('micBtn').classList.add('recording');
+}
+function stopRec(){if(recognition){isRecording=false;recognition.stop();recognition=null}document.getElementById('micBtn').classList.remove('recording')}
+
+window.addEventListener('load',()=>connectWS());
+</script>
+</body>
+</html>
