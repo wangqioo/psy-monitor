@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
-/// BLE Service UUIDs matching ESP32-S3 firmware
+/// BLE Service UUIDs matching XIAO nRF52840 Sense firmware
 class BleUuids {
   static final serviceUuid = Guid('12345678-1234-5678-9abc-def012345678');
   static final audioStreamChar = Guid('12345678-1234-5678-9abc-def012345679');
@@ -11,7 +11,7 @@ class BleUuids {
   static final audioCtrlChar = Guid('12345678-1234-5678-9abc-def01234567c');
 }
 
-/// Vibration modes sent to ESP32-S3
+/// Vibration modes sent to XIAO nRF52840 Sense
 class VibrationMode {
   static const int low = 0x01;   // 短振一次
   static const int medium = 0x02; // 连振两次
@@ -152,13 +152,13 @@ class BleService {
     }
   }
 
-  /// Start audio capture on the ESP32-S3
+  /// Start audio capture on the XIAO nRF52840 Sense
   Future<void> startAudioCapture() async {
     if (_audioCtrlChar == null) return;
     await _audioCtrlChar!.write([0x01]); // 0x01 = start
   }
 
-  /// Stop audio capture on the ESP32-S3
+  /// Stop audio capture on the XIAO nRF52840 Sense
   Future<void> stopAudioCapture() async {
     if (_audioCtrlChar == null) return;
     await _audioCtrlChar!.write([0x00]); // 0x00 = stop
