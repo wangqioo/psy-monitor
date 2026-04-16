@@ -1,24 +1,16 @@
 {
   "name": "psy-monitor-server",
-  "version": "1.0.0",
+  "version": "4.1.0",
   "type": "module",
+  "description": "PsyMonitor - 心理咨询会话监控系统服务端",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node server.mjs",
+    "dev": "LOG_LEVEL=debug node --watch server.mjs"
   },
   "dependencies": {
-    "@fastify/cors": "^9.0.0",
-    "@fastify/websocket": "^10.0.0",
-    "dotenv": "^16.3.0",
-    "fastify": "^4.25.0",
-    "uuid": "^9.0.0",
     "ws": "^8.16.0"
   },
-  "devDependencies": {
-    "@types/uuid": "^9.0.8",
-    "@types/ws": "^8.18.1",
-    "tsx": "^4.21.0",
-    "typescript": "^5.9.3"
+  "engines": {
+    "node": ">=18.0.0"
   }
 }

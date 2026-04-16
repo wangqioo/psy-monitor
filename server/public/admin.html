@@ -161,6 +161,19 @@ option{background:var(--bg-3)}
 .rv-done .rv-h{font-size:12px;font-weight:600;margin-bottom:6px}
 .rv-done .rv-r{font-size:11px;color:var(--text-2);line-height:1.5}
 
+/* Login */
+.login-ov{position:fixed;inset:0;background:var(--bg-0);z-index:300;display:flex;align-items:center;justify-content:center}
+.login-ov.hidden{display:none}
+.login-box{background:var(--bg-2);border:1px solid var(--border);border-radius:14px;padding:36px 32px;width:340px;text-align:center}
+.login-box h2{font-size:18px;margin-bottom:6px}
+.login-box p{font-size:12px;color:var(--text-3);margin-bottom:22px}
+.login-inp{width:100%;padding:10px 14px;background:var(--bg-4);border:1px solid var(--border);border-radius:8px;color:var(--text-1);font-size:14px;outline:none;margin-bottom:12px;text-align:center}
+.login-inp:focus{border-color:var(--accent)}
+.login-btn{width:100%;padding:10px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer}
+.login-btn:hover{background:var(--accent-h)}
+.login-btn:disabled{opacity:.5;cursor:not-allowed}
+.login-err{font-size:11px;color:var(--critical);margin-top:8px;min-height:16px}
+
 /* Flash */
 .flash-ov{position:fixed;inset:0;pointer-events:none;z-index:200;animation:flash 1.2s ease-out forwards}
 .flash-ov.CRITICAL{background:rgba(239,68,68,0.1)}.flash-ov.HIGH{background:rgba(249,115,22,0.06)}
@@ -189,7 +202,7 @@ option{background:var(--bg-3)}
       <div class="ni" data-page="history" onclick="nav('history')"><span class="ni-icon">&#128195;</span><span>会话记录</span></div>
       <div class="ni" data-page="audit" onclick="nav('audit')"><span class="ni-icon">&#128221;</span><span>审计日志</span></div>
     </div>
-    <div class="sb-foot"><a href="/">&#8592; 咨询师端</a></div>
+    <div class="sb-foot"><a href="/">&#8592; 咨询师端</a><br><a href="#" onclick="doLogout()" style="color:var(--critical);font-size:10px">退出登录</a></div>
   </div>
   <div class="mc">
     <div class="topbar">
@@ -259,7 +272,70 @@ option{background:var(--bg-3)}
   </div>
 </div>
 
+<!-- Login Overlay -->
+<div class="login-ov" id="loginOv">
+  <div class="login-box">
+    <h2>Psy<span style="color:var(--accent)">Monitor</span></h2>
+    <p>管理后台 - 请输入管理密码</p>
+    <input class="login-inp" id="loginPwd" type="password" placeholder="管理密码" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="login-btn" id="loginBtn" onclick="doLogin()">登录</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
+
 <script>
+// ===== Auth =====
+let authToken = localStorage.getItem('psymonitor_token') || '';
+
+async function checkAuth() {
+  if (!authToken) { showLogin(); return; }
+  try {
+    const r = await fetch('/api/auth/check', { headers: { 'Authorization': 'Bearer ' + authToken } });
+    const d = await r.json();
+    if (d.authenticated) { hideLogin(); initApp(); }
+    else { authToken = ''; localStorage.removeItem('psymonitor_token'); showLogin(); }
+  } catch { showLogin(); }
+}
+
+async function doLogin() {
+  const pwd = document.getElementById('loginPwd').value.trim();
+  if (!pwd) return;
+  document.getElementById('loginBtn').disabled = true;
+  document.getElementById('loginErr').textContent = '';
+  try {
+    const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pwd }) });
+    const d = await r.json();
+    if (d.token) { authToken = d.token; localStorage.setItem('psymonitor_token', authToken); hideLogin(); initApp(); }
+    else { document.getElementById('loginErr').textContent = d.error || '登录失败'; }
+  } catch (e) { document.getElementById('loginErr').textContent = '网络错误'; }
+  document.getElementById('loginBtn').disabled = false;
+}
+
+async function doLogout() {
+  try { await fetch('/api/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + authToken } }); } catch {}
+  authToken = ''; localStorage.removeItem('psymonitor_token');
+  if (ws) ws.close();
+  showLogin();
+}
+
+function showLogin() { document.getElementById('loginOv').classList.remove('hidden'); document.getElementById('loginPwd').focus(); }
+function hideLogin() { document.getElementById('loginOv').classList.add('hidden'); }
+
+// Wrap fetch to add auth header
+const _fetch = window.fetch;
+window.fetch = function(url, opts = {}) {
+  if (typeof url === 'string' && url.startsWith('/api/') && !url.includes('/auth/')) {
+    opts.headers = opts.headers || {};
+    if (typeof opts.headers === 'object' && !opts.headers['Authorization']) {
+      opts.headers['Authorization'] = 'Bearer ' + authToken;
+    }
+  }
+  return _fetch(url, opts).then(r => {
+    if (r.status === 401 && !url.includes('/auth/')) { doLogout(); }
+    return r;
+  });
+};
+
 const LABEL_NAMES={'P0-01':'威胁/恐吓/报复性控制','P0-02':'侮辱/羞辱/污名化','P0-03':'自伤/自杀/他伤诱导','P0-04':'性暗示/性化言语/暧昧邀约','P0-05':'泄密威胁/未经同意录音或传播'};
 const STATUS_NAMES={new:'新建',pending_review:'待复核',reviewing:'复核中',confirmed:'已确认',dismissed:'已驳回',escalated:'已升级',archived:'已归档'};
 const ACTION_OPTS=['成立并归档','不成立（误报）','属于排除项','升级二次复核','发起督导复盘','发起机构管理处理'];
@@ -277,8 +353,9 @@ function nav(p){
 
 // WS
 function connectWS(){
+  if (!authToken) return;
   const pr=location.protocol==='https:'?'wss':'ws';
-  ws=new WebSocket(`${pr}://${location.host}/ws?type=admin`);
+  ws=new WebSocket(`${pr}://${location.host}/ws?type=admin&token=${encodeURIComponent(authToken)}`);
   ws.onopen=()=>{document.getElementById('connS').className='conn on';document.getElementById('connT').textContent='已连接'};
   ws.onmessage=e=>{try{handleWS(JSON.parse(e.data))}catch(err){console.error(err)}};
   ws.onclose=()=>{document.getElementById('connS').className='conn off';document.getElementById('connT').textContent='已断开';setTimeout(connectWS,3000)};
@@ -592,7 +669,8 @@ function playBeep(sev){try{if(!audioCtx)audioCtx=new(window.AudioContext||window
 function flashScreen(sev){if(sev!=='CRITICAL'&&sev!=='HIGH')return;const e=document.createElement('div');e.className='flash-ov '+sev;document.body.appendChild(e);setTimeout(()=>e.remove(),1300)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 
-window.addEventListener('load',()=>{connectWS();loadStats()});
+function initApp() { connectWS(); loadStats(); }
+window.addEventListener('load', () => { checkAuth(); });
 </script>
 </body>
 </html>
